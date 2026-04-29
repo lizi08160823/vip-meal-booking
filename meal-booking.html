@@ -363,9 +363,21 @@
                                 <button id="add-user-btn" class="bg-primary/10 hover:bg-primary/20 text-primary py-2 px-6 rounded-lg border border-primary/30 hover:border-primary shadow-button flex items-center"><i class="fa fa-plus mr-2"></i> 添加用户</button>
                             </div>
                         </div>
+                        <div class="flex justify-between items-center mb-4">
+                            <div class="flex items-center gap-2">
+                                <input type="checkbox" id="select-all-users" class="w-4 h-4 accent-primary cursor-pointer">
+                                <label for="select-all-users" class="text-sm text-gray-400 cursor-pointer select-none">全选</label>
+                            </div>
+                            <button id="batch-delete-btn" class="bg-red-500/10 hover:bg-red-500/20 text-red-400 py-2 px-4 rounded-lg border border-red-500/30 hover:border-red-500 shadow-button flex items-center text-sm hidden">
+                                <i class="fa fa-trash-o mr-2"></i> 批量删除 (<span id="selected-count">0</span>)
+                            </button>
+                        </div>
                         <div class="bg-black/30 bg-blur rounded-2xl p-8 gold-border overflow-x-auto">
                             <table class="min-w-full">
                                 <thead><tr class="border-b border-gray-700">
+                                    <th class="px-4 py-4 text-left text-sm font-medium text-gray-400 uppercase w-12">
+                                        <input type="checkbox" id="select-all-header" class="w-4 h-4 accent-primary cursor-pointer">
+                                    </th>
                                     <th class="px-6 py-4 text-left text-sm font-medium text-gray-400 uppercase">工号</th>
                                     <th class="px-6 py-4 text-left text-sm font-medium text-gray-400 uppercase">姓名</th>
                                     <th class="px-6 py-4 text-left text-sm font-medium text-gray-400 uppercase">部门</th>
@@ -951,12 +963,19 @@ function renderBookingTable() {
 }
 
 // ==================== 用户管理 ====================
+let selectedUserIds = new Set();
+
 function renderUsersList(filtered = null) {
     const tbody = document.getElementById('users-table-body');
     const users = filtered || allUsers;
     
     tbody.innerHTML = users.map(u => `
         <tr class="border-b border-gray-800 hover:bg-white/5 transition-colors">
+            <td class="px-4 py-4">
+                <input type="checkbox" class="user-select-checkbox w-4 h-4 accent-primary cursor-pointer" 
+                    data-user-id="${u.id}" ${selectedUserIds.has(u.id) ? 'checked' : ''} 
+                    ${u.id === 'admin' ? 'disabled title="管理员不可删除"' : ''}>
+            </td>
             <td class="px-6 py-4 text-sm">${u.id}</td>
             <td class="px-6 py-4 text-sm">${u.name}</td>
             <td class="px-6 py-4 text-sm">${u.department}</td>
@@ -966,7 +985,84 @@ function renderUsersList(filtered = null) {
                 <button onclick="deleteUserHandler('${u.id}')" class="text-red-400 hover:text-red-300"><i class="fa fa-trash-o"></i></button>
             </td>
         </tr>
-    `).join('') || '<tr><td colspan="5" class="text-center py-8 text-gray-400">暂无用户</td></tr>';
+    `).join('') || '<tr><td colspan="6" class="text-center py-8 text-gray-400">暂无用户</td></tr>';
+    
+    // 绑定复选框事件
+    document.querySelectorAll('.user-select-checkbox').forEach(cb => {
+        cb.addEventListener('change', (e) => {
+            const userId = e.target.dataset.userId;
+            if (e.target.checked) {
+                selectedUserIds.add(userId);
+            } else {
+                selectedUserIds.delete(userId);
+            }
+            updateBatchDeleteUI();
+        });
+    });
+    
+    updateBatchDeleteUI();
+}
+
+function updateBatchDeleteUI() {
+    const batchDeleteBtn = document.getElementById('batch-delete-btn');
+    const selectedCount = document.getElementById('selected-count');
+    const selectAllHeader = document.getElementById('select-all-header');
+    const selectAllUsers = document.getElementById('select-all-users');
+    
+    const count = selectedUserIds.size;
+    selectedCount.textContent = count;
+    
+    if (count > 0) {
+        batchDeleteBtn.classList.remove('hidden');
+    } else {
+        batchDeleteBtn.classList.add('hidden');
+    }
+    
+    // 更新全选状态
+    const visibleUserIds = (allUsers || []).filter(u => u.id !== 'admin').map(u => u.id);
+    const allSelected = visibleUserIds.length > 0 && visibleUserIds.every(id => selectedUserIds.has(id));
+    if (selectAllHeader) selectAllHeader.checked = allSelected;
+    if (selectAllUsers) selectAllUsers.checked = allSelected;
+}
+
+function toggleSelectAll(checked) {
+    if (checked) {
+        allUsers.forEach(u => {
+            if (u.id !== 'admin') selectedUserIds.add(u.id);
+        });
+    } else {
+        selectedUserIds.clear();
+    }
+    renderUsersList();
+}
+
+async function batchDeleteUsers() {
+    const count = selectedUserIds.size;
+    if (count === 0) return;
+    
+    if (!confirm(`确定删除选中的 ${count} 个员工吗？此操作不可恢复！`)) return;
+    
+    try {
+        let successCount = 0;
+        let failCount = 0;
+        
+        for (const userId of selectedUserIds) {
+            try {
+                await deleteUserFromDB(userId);
+                successCount++;
+            } catch {
+                failCount++;
+            }
+        }
+        
+        selectedUserIds.clear();
+        await loadUsers();
+        renderUsersList();
+        
+        showToast(`删除完成：成功 ${successCount} 个${failCount > 0 ? '，失败 ' + failCount + ' 个' : ''}`);
+    } catch (err) {
+        showToast('批量删除失败');
+    }
 }
 
 let editingUserId = null;
@@ -1151,6 +1247,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         const filtered = allUsers.filter(u => u.id.toLowerCase().includes(term) || u.name.toLowerCase().includes(term) || u.department.toLowerCase().includes(term));
         renderUsersList(filtered);
     });
+    
+    // 批量删除
+    document.getElementById('select-all-users')?.addEventListener('change', (e) => toggleSelectAll(e.target.checked));
+    document.getElementById('select-all-header')?.addEventListener('change', (e) => toggleSelectAll(e.target.checked));
+    document.getElementById('batch-delete-btn')?.addEventListener('click', batchDeleteUsers);
     
     // 检查已保存的登录
     await checkSavedLogin();
