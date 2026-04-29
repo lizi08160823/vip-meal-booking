@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>唯品会餐食预订系统</title>
+    
+    <meta name="description" content="唯品会企业内部餐食预订平台">
+    <meta name="theme-color" content="#F12972">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="餐食预订">
+    
+    <!-- 微信分享优化 -->
+    <meta itemprop="name" content="唯品会餐食预订">
+    <meta itemprop="description" content="点击即可预订今日餐食">
+    <meta itemprop="image" content="https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=300&h=300&fit=crop">
+    
+    <!-- 微信内置浏览器优化 -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#F12972',
+                        secondary: '#1A1A1A',
+                        accent: '#8B4513',
+                        neutral: '#F5F5F5',
+                        'neutral-dark': '#757575'
+                    },
+                    fontFamily: {
+                        sans: ['PingFang SC', 'Helvetica Neue', 'Arial', 'sans-serif']
+                    },
+                    boxShadow: {
+                        'card': '0 4px 20px rgba(212, 175, 55, 0.15)',
+                        'button': '0 4px 10px rgba(212, 175, 55, 0.3)'
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .text-shadow-gold { text-shadow: 0 0 10px rgba(241, 41, 114, 0.5); }
+            .text-shadow-black { text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
+            .transition-all-500 { transition: all 0.5s ease; }
+            .card-hover:hover { transform: translateY(-5px); box-shadow: 0 8px 30px rgba(212, 175, 55, 0.25); }
+            .bg-blur { backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+            .gold-gradient { background: linear-gradient(135deg, #F12972 0%, #FF6B9D 50%, #F12972 100%); }
+            .gold-border { border: 1px solid rgba(241, 41, 114, 0.3); }
+            .gold-glow { box-shadow: 0 0 20px rgba(241, 41, 114, 0.3); }
+        }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1A1A1A; }
+        ::-webkit-scrollbar-thumb { background: #D4AF37; border-radius: 4px; }
+        .dynamic-island { background: rgba(26, 26, 26, 0.8); backdrop-filter: blur(15px); border: 1px solid rgba(241, 41, 114, 0.2); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); }
+        .premium-text { position: relative; color: #F12972; }
+        .premium-text::after { content: attr(data-text); position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.4) 50%, transparent 100%); background-size: 200% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 3s infinite; }
+        @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+        .calendar-day { aspect-ratio: 1/1; transition: all 0.3s ease; }
+        .calendar-day:hover:not(.disabled) { background-color: rgba(212, 175, 55, 0.2); transform: scale(1.1); }
+        .calendar-day.active { background-color: #F12972; color: #1A1A1A; font-weight: bold; }
+        .calendar-day.has-booking::after { content: ''; position: absolute; bottom: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background-color: #F12972; }
+        .meal-option input[type="checkbox"] { display: none; }
+        .meal-option input[type="checkbox"] + label { cursor: pointer; transition: all 0.3s ease; border: 1px solid rgba(212, 175, 55, 0.3); }
+        .meal-option input[type="checkbox"]:checked + label { background-color: rgba(241, 41, 114, 0.2); border-color: #F12972; box-shadow: 0 0 15px rgba(241, 41, 114, 0.3); }
+        .drawer-backdrop { background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(5px); }
+        .drawer-content { background: #1A1A1A; border-top: 1px solid rgba(241, 41, 114, 0.3); }
+        .loading-spinner { border: 3px solid rgba(241, 41, 114, 0.2); border-top-color: #F12972; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .sync-indicator { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 100; padding: 8px 16px; border-radius: 20px; background: rgba(26,26,26,0.9); border: 1px solid rgba(241,41,114,0.3); font-size: 12px; color: #F12972; display: none; }
+        .sync-indicator.show { display: flex; align-items: center; gap: 8px; }
+        .sync-indicator .dot { width: 8px; height: 8px; border-radius: 50%; background: #F12972; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    </style>
+</head>
+<body class="bg-secondary min-h-screen font-sans text-white overflow-x-hidden">
+    <!-- 同步状态指示器 -->
+    <div id="sync-indicator" class="sync-indicator">
+        <span class="dot"></span>
+        <span>实时同步中</span>
+    </div>
+
+    <!-- 登录页面 -->
+    <div id="login-page" class="min-h-screen flex items-center justify-center relative overflow-hidden">
+        <div class="absolute inset-0 z-0">
+            <img src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=1200&h=800&fit=crop" alt="餐厅背景" class="w-full h-full object-cover opacity-30">
+            <div class="absolute inset-0 bg-gradient-to-b from-secondary/80 via-secondary/90 to-secondary"></div>
+        </div>
+        <div class="w-full max-w-md z-10 px-6">
+            <div class="text-center mb-12">
+                <h1 class="text-5xl font-bold premium-text mb-4" data-text="唯品会">唯品会</h1>
+                <p class="text-xl text-gray-300 font-light">餐食预订系统</p>
+                <p class="text-sm text-gray-500 mt-2">🌐 云端实时同步版</p>
+            </div>
+            <div class="bg-black/30 bg-blur rounded-2xl p-8 gold-border transition-all-500 hover:gold-glow">
+                <form id="login-form" class="space-y-8">
+                    <div>
+                        <label for="user-id" class="block text-sm font-medium text-gray-300 mb-3">工号 / 姓名</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-primary"><i class="fa fa-user"></i></span>
+                            <input type="text" id="user-id" name="user-id" class="w-full pl-12 pr-4 py-3 bg-transparent border border-gray-700 rounded-lg focus:outline-none focus:border-primary text-white transition-all-500" placeholder="请输入工号或姓名" required>
+                        </div>
+                    </div>
+                    <div>
+                        <button type="submit" id="login-btn" class="w-full bg-primary/10 hover:bg-primary/20 text-primary py-3 px-6 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all-500 border border-primary/30 hover:border-primary shadow-button flex items-center justify-center gap-2">
+                            <span>登录</span>
+                            <div id="login-spinner" class="loading-spinner hidden" style="width:20px;height:20px;border-width:2px;"></div>
+                        </button>
+                    </div>
+                </form>
+                <div class="mt-6 text-center">
+                    <p class="text-xs text-gray-500">未录入？请联系管理员添加员工信息</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 员工页面 -->
+    <div id="employee-page" class="hidden min-h-screen flex flex-col relative">
+        <header class="bg-black/30 bg-blur fixed top-0 left-0 right-0 z-40 gold-border">
+            <div class="container mx-auto px-6 py-4 flex items-center justify-between">
+                <div><h1 class="text-2xl font-bold premium-text" data-text="唯品会">唯品会</h1></div>
+                <div class="flex items-center space-x-6">
+                    <div class="hidden md:block"><span id="employee-name" class="text-sm font-light text-gray-300"></span></div>
+                    <button id="logout-btn" class="w-10 h-10 rounded-full flex items-center justify-center bg-primary/10 text-primary hover:bg-primary/20 transition-all-500"><i class="fa fa-sign-out"></i></button>
+                </div>
+            </div>
+        </header>
+        
+        <main class="flex-grow pt-24 pb-24">
+            <section class="relative h-[50vh] flex items-center overflow-hidden">
+                <div class="absolute inset-0 z-0">
+                    <img src="https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1200&h=800&fit=crop" alt="精致餐食" class="w-full h-full object-cover">
+                    <div class="absolute inset-0 bg-gradient-to-r from-secondary via-secondary/80 to-transparent"></div>
+                </div>
+                <div class="container mx-auto px-6 z-10">
+                    <div class="max-w-2xl">
+                        <h2 class="text-4xl md:text-5xl font-bold mb-6 text-shadow-black"><span class="premium-text" data-text="品质生活">品质生活</span>，从每一餐开始</h2>
+                        <p class="text-xl text-gray-300 mb-8 font-light">预订您的专属餐食，体验无与伦比的味蕾享受</p>
+                        <button onclick="scrollToBooking()" class="bg-primary/10 hover:bg-primary/20 text-primary py-3 px-8 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all-500 border border-primary/30 hover:border-primary shadow-button">立即预订</button>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="booking-section" class="py-20 bg-secondary">
+                <div class="container mx-auto px-6">
+                    <div class="text-center mb-16">
+                        <h2 class="text-4xl font-bold premium-text mb-4" data-text="餐食预订">餐食预订</h2>
+                        <p class="text-xl text-gray-300 font-light">选择日期和餐食，享受品质用餐体验</p>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-10">
+                        <div class="lg:col-span-1">
+                            <div class="bg-black/30 bg-blur rounded-2xl p-6 gold-border h-full">
+                                <div class="flex items-center justify-between mb-8">
+                                    <button id="prev-month" class="w-10 h-10 rounded-full flex items-center justify-center bg-primary/10 text-primary hover:bg-primary/20 transition-all-500"><i class="fa fa-chevron-left"></i></button>
+                                    <h3 id="current-month" class="text-xl font-medium premium-text" data-text=""></h3>
+                                    <button id="next-month" class="w-10 h-10 rounded-full flex items-center justify-center bg-primary/10 text-primary hover:bg-primary/20 transition-all-500"><i class="fa fa-chevron-right"></i></button>
+                                </div>
+                                <div class="grid grid-cols-7 gap-2 text-center mb-4">
+                                    <div class="text-sm font-medium text-gray-400">日</div>
+                                    <div class="text-sm font-medium text-gray-400">一</div>
+                                    <div class="text-sm font-medium text-gray-400">二</div>
+                                    <div class="text-sm font-medium text-gray-400">三</div>
+                                    <div class="text-sm font-medium text-gray-400">四</div>
+                                    <div class="text-sm font-medium text-gray-400">五</div>
+                                    <div class="text-sm font-medium text-gray-400">六</div>
+                                </div>
+                                <div id="calendar-grid" class="grid grid-cols-7 gap-2"></div>
+                            </div>
+                        </div>
+                        <div class="lg:col-span-2">
+                            <div class="bg-black/30 bg-blur rounded-2xl p-6 gold-border h-full">
+                                <h3 class="text-xl font-medium mb-6">选择餐食</h3>
+                                <p id="selected-date" class="text-lg text-primary mb-8"></p>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+                                    <div class="meal-option">
+                                        <input type="checkbox" id="breakfast" name="meal" value="breakfast">
+                                        <label for="breakfast" class="flex items-center justify-between w-full p-6 rounded-xl hover:border-primary transition-all-500">
+                                            <div><h4 class="text-lg font-medium">早餐</h4><p class="text-sm text-gray-400">07:30 - 09:00</p></div>
+                                            <i class="fa fa-check text-primary text-xl"></i>
+                                        </label>
+                                    </div>
+                                    <div class="meal-option">
+                                        <input type="checkbox" id="lunch" name="meal" value="lunch">
+                                        <label for="lunch" class="flex items-center justify-between w-full p-6 rounded-xl hover:border-primary transition-all-500">
+                                            <div><h4 class="text-lg font-medium">午餐</h4><p class="text-sm text-gray-400">11:30 - 13:00</p></div>
+                                            <i class="fa fa-check text-primary text-xl"></i>
+                                        </label>
+                                    </div>
+                                    <div class="meal-option">
+                                        <input type="checkbox" id="dinner" name="meal" value="dinner">
+                                        <label for="dinner" class="flex items-center justify-between w-full p-6 rounded-xl hover:border-primary transition-all-500">
+                                            <div><h4 class="text-lg font-medium">晚餐</h4><p class="text-sm text-gray-400">17:30 - 19:00</p></div>
+                                            <i class="fa fa-check text-primary text-xl"></i>
+                                        </label>
+                                    </div>
+                                    <div class="meal-option">
+                                        <input type="checkbox" id="supper" name="meal" value="supper">
+                                        <label for="supper" class="flex items-center justify-between w-full p-6 rounded-xl hover:border-primary transition-all-500">
+                                            <div><h4 class="text-lg font-medium">夜宵</h4><p class="text-sm text-gray-400">21:00 - 22:00</p></div>
+                                            <i class="fa fa-check text-primary text-xl"></i>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="flex justify-end">
+                                    <button id="save-booking" class="bg-primary/10 hover:bg-primary/20 text-primary py-3 px-8 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all-500 border border-primary/30 hover:border-primary shadow-button flex items-center gap-2">
+                                        <span>确认预订</span>
+                                        <div id="save-spinner" class="loading-spinner hidden" style="width:18px;height:18px;border-width:2px;"></div>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <section class="py-20 bg-gradient-to-b from-secondary to-black/90">
+                <div class="container mx-auto px-6">
+                    <div class="text-center mb-16">
+                        <h2 class="text-4xl font-bold premium-text mb-4" data-text="历史预订">历史预订</h2>
+                        <p class="text-xl text-gray-300 font-light">查看您的过往预订记录</p>
+                    </div>
+                    <div class="bg-black/30 bg-blur rounded-2xl p-8 gold-border">
+                        <div id="booking-history" class="space-y-6"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+        
+        <div class="fixed bottom-8 left-0 right-0 flex justify-center z-50 transition-transform duration-500" id="dynamic-island-container">
+            <div class="flex items-center justify-between px-8 py-4 rounded-full dynamic-island transition-all duration-300" id="dynamic-island">
+                <span class="text-white mr-3 transition-all duration-300" id="island-text">欢迎使用唯品会预订系统</span>
+                <div class="flex items-center justify-center w-8 h-8 rounded-full bg-primary/30 text-primary transition-all duration-300"><i class="fa fa-cutlery"></i></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 管理员页面 -->
+    <div id="admin-page" class="hidden min-h-screen flex flex-col bg-secondary">
+        <header class="bg-black/30 bg-blur fixed top-0 left-0 right-0 z-40 gold-border">
+            <div class="container mx-auto px-6 py-4 flex items-center justify-between">
+                <div><h1 class="text-2xl font-bold premium-text" data-text="唯品会">唯品会</h1></div>
+                <div class="flex items-center space-x-6">
+                    <nav class="hidden md:flex items-center space-x-8">
+                        <a href="#" class="nav-link text-sm font-light text-primary border-b-2 border-primary px-1 py-1" data-page="dashboard">数据概览</a>
+                        <a href="#" class="nav-link text-sm font-light text-gray-300 hover:text-primary px-1 py-1 transition-all-500" data-page="users">用户管理</a>
+                    </nav>
+                    <div class="hidden md:block"><span class="text-sm font-light text-gray-300">管理员</span></div>
+                    <button id="admin-logout-btn" class="w-10 h-10 rounded-full flex items-center justify-center bg-primary/10 text-primary hover:bg-primary/20 transition-all-500"><i class="fa fa-sign-out"></i></button>
+                </div>
+            </div>
+        </header>
+        
+        <main class="flex-grow pt-24 pb-12">
+            <div id="dashboard-page" class="page-content">
+                <section class="py-12">
+                    <div class="container mx-auto px-6">
+                        <div class="text-center mb-16">
+                            <h2 class="text-4xl font-bold premium-text mb-4" data-text="数据概览">数据概览</h2>
+                            <p class="text-xl text-gray-300 font-light">全面掌握餐食预订数据 · <span class="text-primary">实时云端同步</span></p>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                            <div class="bg-black/30 bg-blur rounded-2xl p-8 gold-border transition-all-500 card-hover">
+                                <div class="flex items-center justify-between mb-6">
+                                    <h3 class="text-lg font-light text-gray-300">今日总预订</h3>
+                                    <span class="text-primary text-3xl font-bold" id="today-total">0</span>
+                                </div>
+                                <div class="space-y-3">
+                                    <div class="flex justify-between items-center"><span class="text-sm text-gray-400">早餐</span><div class="flex items-center"><span class="text-sm mr-2" id="today-breakfast">0</span><div class="w-24 h-1 bg-gray-700 rounded-full"><div class="h-1 bg-primary rounded-full" id="breakfast-bar" style="width:0%"></div></div></div></div>
+                                    <div class="flex justify-between items-center"><span class="text-sm text-gray-400">午餐</span><div class="flex items-center"><span class="text-sm mr-2" id="today-lunch">0</span><div class="w-24 h-1 bg-gray-700 rounded-full"><div class="h-1 bg-primary rounded-full" id="lunch-bar" style="width:0%"></div></div></div></div>
+                                    <div class="flex justify-between items-center"><span class="text-sm text-gray-400">晚餐</span><div class="flex items-center"><span class="text-sm mr-2" id="today-dinner">0</span><div class="w-24 h-1 bg-gray-700 rounded-full"><div class="h-1 bg-primary rounded-full" id="dinner-bar" style="width:0%"></div></div></div></div>
+                                    <div class="flex justify-between items-center"><span class="text-sm text-gray-400">夜宵</span><div class="flex items-center"><span class="text-sm mr-2" id="today-supper">0</span><div class="w-24 h-1 bg-gray-700 rounded-full"><div class="h-1 bg-primary rounded-full" id="supper-bar" style="width:0%"></div></div></div></div>
+                                </div>
+                            </div>
+                            <div class="bg-black/30 bg-blur rounded-2xl p-8 gold-border transition-all-500 card-hover">
+                                <div class="flex items-center justify-between mb-6"><h3 class="text-lg font-light text-gray-300">本周总预订</h3><span class="text-primary text-3xl font-bold" id="week-total">0</span></div>
+                                <div class="h-1 bg-gray-700 rounded-full mb-2"><div class="h-1 bg-primary rounded-full" id="week-progress" style="width:0%"></div></div>
+                                <div class="flex justify-between text-sm"><span class="text-gray-400">较上周</span><span id="week-change" class="text-primary">--</span></div>
+                            </div>
+                            <div class="bg-black/30 bg-blur rounded-2xl p-8 gold-border transition-all-500 card-hover">
+                                <div class="flex items-center justify-between mb-6"><h3 class="text-lg font-light text-gray-300">本月总预订</h3><span class="text-primary text-3xl font-bold" id="month-total">0</span></div>
+                                <div class="h-1 bg-gray-700 rounded-full mb-2"><div class="h-1 bg-primary rounded-full" id="month-progress" style="width:0%"></div></div>
+                                <div class="flex justify-between text-sm"><span class="text-gray-400">较上月</span><span id="month-change" class="text-primary">--</span></div>
+                            </div>
+                            <div class="bg-black/30 bg-blur rounded-2xl p-8 gold-border transition-all-500 card-hover">
+                                <div class="flex items-center justify-between mb-6"><h3 class="text-lg font-light text-gray-300">活跃员工</h3><span class="text-primary text-3xl font-bold" id="active-employees">0</span></div>
+                                <div class="h-1 bg-gray-700 rounded-full mb-2"><div class="h-1 bg-primary rounded-full" id="employee-progress" style="width:0%"></div></div>
+                                <div class="flex justify-between text-sm"><span class="text-gray-400">总员工数</span><span id="total-employees">0</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                
+                <section class="py-12">
+                    <div class="container mx-auto px-6">
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
+                            <div class="bg-black/30 bg-blur rounded-2xl p-8 gold-border transition-all-500 card-hover">
+                                <h3 class="text-xl font-medium mb-8">餐别分布</h3><div class="h-80"><canvas id="meal-distribution-chart"></canvas></div>
+                            </div>
+                            <div class="bg-black/30 bg-blur rounded-2xl p-8 gold-border transition-all-500 card-hover">
+                                <h3 class="text-xl font-medium mb-8">部门分布</h3><div class="h-80"><canvas id="department-distribution-chart"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="bg-black/30 bg-blur rounded-2xl p-8 gold-border transition-all-500 card-hover">
+                            <h3 class="text-xl font-medium mb-8">预订趋势（近30天）</h3><div class="h-80"><canvas id="booking-trend-chart"></canvas></div>
+                        </div>
+                    </div>
+                </section>
+                
+                <section class="py-12">
+                    <div class="container mx-auto px-6">
+                        <div class="flex items-center justify-between mb-8">
+                            <h2 class="text-3xl font-bold premium-text" data-text="详细数据">详细数据</h2>
+                            <button id="export-data" class="bg-primary/10 hover:bg-primary/20 text-primary py-2 px-6 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all-500 border border-primary/30 hover:border-primary shadow-button flex items-center gap-2"><i class="fa fa-download"></i> 导出CSV</button>
+                        </div>
+                        <div class="bg-black/30 bg-blur rounded-2xl p-8 gold-border overflow-x-auto">
+                            <table class="min-w-full">
+                                <thead><tr class="border-b border-gray-700">
+                                    <th class="px-6 py-4 text-left text-sm font-medium text-gray-400 uppercase">日期</th>
+                                    <th class="px-6 py-4 text-left text-sm font-medium text-gray-400 uppercase">工号</th>
+                                    <th class="px-6 py-4 text-left text-sm font-medium text-gray-400 uppercase">姓名</th>
+                                    <th class="px-6 py-4 text-left text-sm font-medium text-gray-400 uppercase">部门</th>
+                                    <th class="px-6 py-4 text-left text-sm font-medium text-gray-400 uppercase">早餐</th>
+                                    <th class="px-6 py-4 text-left text-sm font-medium text-gray-400 uppercase">午餐</th>
+                                    <th class="px-6 py-4 text-left text-sm font-medium text-gray-400 uppercase">晚餐</th>
+                                    <th class="px-6 py-4 text-left text-sm font-medium text-gray-400 uppercase">夜宵</th>
+                                </tr></thead>
+                                <tbody id="booking-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </div>
+            
+            <div id="users-page" class="page-content hidden">
+                <section class="py-12">
+                    <div class="container mx-auto px-6">
+                        <div class="text-center mb-16">
+                            <h2 class="text-4xl font-bold premium-text mb-4" data-text="用户管理">用户管理</h2>
+                            <p class="text-xl text-gray-300 font-light">管理员工账号和权限</p>
+                        </div>
+                        <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+                            <div class="relative">
+                                <input type="text" id="user-search" placeholder="搜索用户..." class="pl-10 pr-4 py-2 bg-black/30 border border-gray-700 rounded-lg focus:outline-none focus:border-primary text-white transition-all-500">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400"><i class="fa fa-search"></i></span>
+                            </div>
+                            <div class="flex gap-4">
+                                <label for="user-import" class="cursor-pointer">
+                                    <div class="bg-primary/10 hover:bg-primary/20 text-primary py-2 px-6 rounded-lg border border-primary/30 hover:border-primary shadow-button flex items-center"><i class="fa fa-upload mr-2"></i> 导入CSV</div>
+                                    <input type="file" id="user-import" accept=".csv" class="hidden">
+                                </label>
+                                <button id="add-user-btn" class="bg-primary/10 hover:bg-primary/20 text-primary py-2 px-6 rounded-lg border border-primary/30 hover:border-primary shadow-button flex items-center"><i class="fa fa-plus mr-2"></i> 添加用户</button>
+                            </div>
+                        </div>
+                        <div class="bg-black/30 bg-blur rounded-2xl p-8 gold-border overflow-x-auto">
+                            <table class="min-w-full">
+                                <thead><tr class="border-b border-gray-700">
+                                    <th class="px-6 py-4 text-left text-sm font-medium text-gray-400 uppercase">工号</th>
+                                    <th class="px-6 py-4 text-left text-sm font-medium text-gray-400 uppercase">姓名</th>
+                                    <th class="px-6 py-4 text-left text-sm font-medium text-gray-400 uppercase">部门</th>
+                                    <th class="px-6 py-4 text-left text-sm font-medium text-gray-400 uppercase">角色</th>
+                                    <th class="px-6 py-4 text-left text-sm font-medium text-gray-400 uppercase">操作</th>
+                                </tr></thead>
+                                <tbody id="users-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+    
+    <!-- Toast -->
+    <div id="toast" class="fixed top-24 right-6 bg-black/80 bg-blur text-white px-6 py-3 rounded-lg gold-border transform translate-x-full transition-transform duration-500 z-50"><span id="toast-message"></span></div>
+    
+    <!-- 用户模态框 -->
+    <div id="user-modal" class="fixed inset-0 bg-black/70 z-50 flex items-center justify-center hidden">
+        <div class="bg-black/30 bg-blur rounded-2xl p-8 gold-border w-full max-w-md transform scale-95 opacity-0 transition-all duration-300" id="modal-content">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold premium-text" id="modal-title" data-text="添加用户">添加用户</h3>
+                <button id="close-modal" class="text-gray-400 hover:text-white transition-all-500"><i class="fa fa-times text-xl"></i></button>
+            </div>
+            <form id="user-form" class="space-y-6">
+                <input type="hidden" id="user-edit-id">
+                <div><label class="block text-sm font-medium text-gray-300 mb-2">工号</label><input type="text" id="user-employee-id" required class="w-full px-4 py-3 bg-black/30 border border-gray-700 rounded-lg focus:outline-none focus:border-primary text-white transition-all-500"></div>
+                <div><label class="block text-sm font-medium text-gray-300 mb-2">姓名</label><input type="text" id="user-name-input" required class="w-full px-4 py-3 bg-black/30 border border-gray-700 rounded-lg focus:outline-none focus:border-primary text-white transition-all-500"></div>
+                <div><label class="block text-sm font-medium text-gray-300 mb-2">部门</label><input type="text" id="user-department-input" required class="w-full px-4 py-3 bg-black/30 border border-gray-700 rounded-lg focus:outline-none focus:border-primary text-white transition-all-500"></div>
+                <div><label class="block text-sm font-medium text-gray-300 mb-2">角色</label><select id="user-role-input" required class="w-full px-4 py-3 bg-black/30 border border-gray-700 rounded-lg focus:outline-none focus:border-primary text-white transition-all-500"><option value="employee">员工</option><option value="admin">管理员</option></select></div>
+                <div class="flex gap-4 pt-4">
+                    <button type="button" id="cancel-user" class="flex-1 py-3 px-6 border border-gray-600 rounded-lg text-gray-300 hover:bg-gray-800/50 transition-all-500">取消</button>
+                    <button type="submit" id="save-user-btn" class="flex-1 py-3 px-6 bg-primary/10 hover:bg-primary/20 text-primary rounded-lg border border-primary/30 hover:border-primary transition-all-500 shadow-button flex items-center justify-center gap-2"><span>保存</span><div id="user-spinner" class="loading-spinner hidden" style="width:16px;height:16px;border-width:2px;"></div></button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+<script>
+// ==================== Supabase 配置 ====================
+const SUPABASE_URL = 'https://goywbexaijrcqymybqph.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_Lo_MP2yH-AjYAxphjLMkgA_ljxqpKDP';
+// 初始化移到 DOMContentLoaded 中，等待 SDK 加载完成
+
+// ==================== 全局状态 ====================
+let currentUser = null;
+let allUsers = [];
+let allBookings = [];
+let currentDate = new Date();
+let selectedDateStr = null;
+let charts = {};
+let realtimeSubscription = null;
+
+// ==================== DOM 元素 ====================
+const loginPage = document.getElementById('login-page');
+const employeePage = document.getElementById('employee-page');
+const adminPage = document.getElementById('admin-page');
+const loginForm = document.getElementById('login-form');
+const employeeName = document.getElementById('employee-name');
+const logoutBtn = document.getElementById('logout-btn');
+const adminLogoutBtn = document.getElementById('admin-logout-btn');
+const toast = document.getElementById('toast');
+const toastMessage = document.getElementById('toast-message');
+const syncIndicator = document.getElementById('sync-indicator');
+
+// ==================== 工具函数 ====================
+const showToast = (message, duration = 3000) => {
+    toastMessage.textContent = message;
+    toast.classList.remove('translate-x-full');
+    setTimeout(() => toast.classList.add('translate-x-full'), duration);
+};
+
+const setLoading = (btnId, spinnerId, loading) => {
+    const btn = document.getElementById(btnId);
+    const spinner = document.getElementById(spinnerId);
+    if (!btn || !spinner) return;
+    btn.disabled = loading;
+    spinner.classList.toggle('hidden', !loading);
+};
+
+const formatDate = (date) => {
+    const d = new Date(date);
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+};
+
+const todayStr = () => formatDate(new Date());
+
+const getMealName = (key) => ({ breakfast: '早餐', lunch: '午餐', dinner: '晚餐', supper: '夜宵' }[key] || key);
+
+// ==================== 数据层 - Supabase CRUD ====================
+
+// 加载所有用户
+async function loadUsers() {
+    const { data, error } = await (window.supabaseClient || supabase).from('users').select('*').order('id');
+    if (error) { console.error('加载用户失败:', error); return []; }
+    allUsers = data || [];
+    return allUsers;
+}
+
+// 加载所有预订（可带日期过滤）
+async function loadBookings(startDate, endDate) {
+    let query = (window.supabaseClient || supabase).from('bookings').select('*').order('date', { ascending: false });
+    if (startDate) query = query.gte('date', startDate);
+    if (endDate) query = query.lte('date', endDate);
+    const { data, error } = await query;
+    if (error) { console.error('加载预订失败:', error); return []; }
+    allBookings = data || [];
+    return allBookings;
+}
+
+// 保存/更新预订
+async function saveBooking(booking) {
+    // 先查询是否已存在
+    const { data: existing } = await (window.supabaseClient || supabase)
+        .from('bookings')
+        .select('id')
+        .eq('user_id', booking.user_id)
+        .eq('date', booking.date)
+        .single();
+    
+    if (existing) {
+        const { error } = await (window.supabaseClient || supabase).from('bookings').update(booking).eq('id', existing.id);
+        if (error) throw error;
+    } else {
+        const { error } = await (window.supabaseClient || supabase).from('bookings').insert([booking]);
+        if (error) throw error;
+    }
+}
+
+// 删除预订
+async function deleteBooking(userId, date) {
+    const { error } = await (window.supabaseClient || supabase).from('bookings').delete().eq('user_id', userId).eq('date', date);
+    if (error) throw error;
+}
+
+// 添加用户
+async function addUser(user) {
+    const { error } = await (window.supabaseClient || supabase).from('users').insert([user]);
+    if (error) throw error;
+}
+
+// 更新用户
+async function updateUser(id, user) {
+    const { error } = await (window.supabaseClient || supabase).from('users').update(user).eq('id', id);
+    if (error) throw error;
+}
+
+// 删除用户
+async function deleteUserFromDB(id) {
+    const { error } = await (window.supabaseClient || supabase).from('users').delete().eq('id', id);
+    if (error) throw error;
+}
+
+// 初始化默认管理员（users表为空时）
+async function initDefaultData() {
+    const sb = window.supabaseClient || supabase;
+    const { data, error } = await sb.from('users').select('*', { count: 'exact', head: true });
+    if (!data || data.length === 0) {
+        await sb.from('users').insert([
+            { id: 'admin', name: '系统管理员', department: '系统管理部', role: 'admin' }
+        ]);
+    }
+}
+
+// ==================== 实时订阅 ====================
+function setupRealtime() {
+    if (realtimeSubscription) realtimeSubscription.unsubscribe();
+    
+    realtimeSubscription = (window.supabaseClient || supabase)
+        .channel('meal-booking-changes')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, async (payload) => {
+            console.log('预订数据变化:', payload);
+            syncIndicator.classList.add('show');
+            setTimeout(() => syncIndicator.classList.remove('show'), 2000);
+            // 刷新数据
+            await loadBookings();
+            if (!adminPage.classList.contains('hidden')) renderDashboard();
+            if (!employeePage.classList.contains('hidden') && currentUser) initEmployeePage();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, async (payload) => {
+            console.log('用户数据变化:', payload);
+            await loadUsers();
+            if (!adminPage.classList.contains('hidden')) renderUsersList();
+        })
+        .subscribe();
+}
+
+// ==================== 登录 / 登出 ====================
+async function handleLogin(e) {
+    e.preventDefault();
+    const userId = document.getElementById('user-id').value.trim();
+    if (!userId) return;
+    
+    setLoading('login-btn', 'login-spinner', true);
+    
+    try {
+        // 先查询 users 表
+        let { data: user, error } = await (window.supabaseClient || supabase).from('users').select('*').eq('id', userId).single();
+        
+        // 如果没找到，尝试按名字查
+        if (!user) {
+            const { data: byName } = await (window.supabaseClient || supabase).from('users').select('*').ilike('name', userId).limit(1).single();
+            user = byName;
+        }
+        
+        // 还是没找到 → 拒绝登录，提示联系管理员
+        if (!user) {
+            showToast('登录失败：未找到该员工信息，请联系管理员录入');
+            setLoading('login-btn', 'login-spinner', false);
+            return;
+        }
+        
+        currentUser = user;
+        sessionStorage.setItem('meal-currentUser', JSON.stringify(user));
+        
+        if (user.role === 'admin') {
+            loginPage.classList.add('hidden');
+            adminPage.classList.remove('hidden');
+            await initAdminPage();
+        } else {
+            loginPage.classList.add('hidden');
+            employeePage.classList.remove('hidden');
+            employeeName.textContent = `${user.name} · ${user.department}`;
+            await initEmployeePage();
+        }
+    } catch (err) {
+        console.error('登录失败:', err);
+        showToast('登录失败，请重试');
+    } finally {
+        setLoading('login-btn', 'login-spinner', false);
+    }
+}
+
+function handleLogout() {
+    currentUser = null;
+    sessionStorage.removeItem('meal-currentUser');
+    if (realtimeSubscription) realtimeSubscription.unsubscribe();
+    
+    loginPage.classList.remove('hidden');
+    employeePage.classList.add('hidden');
+    adminPage.classList.add('hidden');
+    document.getElementById('user-id').value = '';
+}
+
+// 检查保存的登录状态
+async function checkSavedLogin() {
+    const saved = sessionStorage.getItem('meal-currentUser');
+    if (!saved) return;
+    
+    try {
+        currentUser = JSON.parse(saved);
+        // 验证用户是否仍在数据库中
+        const { data } = await (window.supabaseClient || supabase).from('users').select('*').eq('id', currentUser.id).single();
+        if (!data) {
+            sessionStorage.removeItem('meal-currentUser');
+            currentUser = null;
+            return;
+        }
+        currentUser = data;
+        
+        loginPage.classList.add('hidden');
+        if (currentUser.role === 'admin') {
+            adminPage.classList.remove('hidden');
+            await initAdminPage();
+        } else {
+            employeePage.classList.remove('hidden');
+            employeeName.textContent = `${currentUser.name} · ${currentUser.department}`;
+            await initEmployeePage();
+        }
+    } catch (e) {
+        sessionStorage.removeItem('meal-currentUser');
+        currentUser = null;
+    }
+}
+
+// ==================== 员工页面 ====================
+async function initEmployeePage() {
+    await loadBookings();
+    renderCalendar();
+    renderBookingHistory();
+    setupRealtime();
+}
+
+function renderCalendar() {
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    
+    document.getElementById('current-month').textContent = `${year}年${month + 1}月`;
+    const grid = document.getElementById('calendar-grid');
+    grid.innerHTML = '';
+    
+    // 空白占位
+    for (let i = 0; i < firstDay; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'calendar-day';
+        grid.appendChild(empty);
+    }
+    
+    // 日期
+    for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+        const cell = document.createElement('div');
+        cell.className = 'calendar-day relative flex items-center justify-center rounded-lg cursor-pointer text-sm';
+        cell.textContent = day;
+        
+        // 标记今天
+        const today = todayStr();
+        if (dateStr === today) cell.classList.add('border', 'border-primary');
+        
+        // 标记选中
+        if (dateStr === selectedDateStr) cell.classList.add('active');
+        
+        // 标记有预订
+        const hasBooking = allBookings.some(b => b.user_id === currentUser?.id && b.date === dateStr && 
+            (b.breakfast || b.lunch || b.dinner || b.supper));
+        if (hasBooking) cell.classList.add('has-booking');
+        
+        // 点击事件
+        cell.addEventListener('click', () => selectDate(dateStr));
+        grid.appendChild(cell);
+    }
+}
+
+function selectDate(dateStr) {
+    selectedDateStr = dateStr;
+    document.getElementById('selected-date').textContent = `已选择：${dateStr}`;
+    renderCalendar();
+    
+    // 加载该日期的预订
+    const booking = allBookings.find(b => b.user_id === currentUser?.id && b.date === dateStr);
+    document.getElementById('breakfast').checked = booking?.breakfast || false;
+    document.getElementById('lunch').checked = booking?.lunch || false;
+    document.getElementById('dinner').checked = booking?.dinner || false;
+    document.getElementById('supper').checked = booking?.supper || false;
+}
+
+async function handleSaveBooking() {
+    if (!selectedDateStr) { showToast('请先选择日期'); return; }
+    if (!currentUser) { showToast('请先登录'); return; }
+    
+    setLoading('save-booking', 'save-spinner', true);
+    
+    try {
+        const booking = {
+            user_id: currentUser.id,
+            date: selectedDateStr,
+            breakfast: document.getElementById('breakfast').checked,
+            lunch: document.getElementById('lunch').checked,
+            dinner: document.getElementById('dinner').checked,
+            supper: document.getElementById('supper').checked
+        };
+        
+        // 至少选了一餐
+        if (!booking.breakfast && !booking.lunch && !booking.dinner && !booking.supper) {
+            showToast('请至少选择一餐');
+            setLoading('save-booking', 'save-spinner', false);
+            return;
+        }
+        
+        await saveBooking(booking);
+        await loadBookings();
+        renderCalendar();
+        renderBookingHistory();
+        showToast('预订成功！');
+    } catch (err) {
+        console.error('保存预订失败:', err);
+        showToast('保存失败，请重试');
+    } finally {
+        setLoading('save-booking', 'save-spinner', false);
+    }
+}
+
+function renderBookingHistory() {
+    const container = document.getElementById('booking-history');
+    if (!currentUser) { container.innerHTML = '<p class="text-gray-400 text-center">请先登录</p>'; return; }
+    
+    const userBookings = allBookings
+        .filter(b => b.user_id === currentUser.id)
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .slice(0, 10);
+    
+    if (userBookings.length === 0) {
+        container.innerHTML = '<p class="text-gray-400 text-center">暂无预订记录</p>';
+        return;
+    }
+    
+    container.innerHTML = userBookings.map(b => {
+        const meals = [];
+        if (b.breakfast) meals.push('早餐');
+        if (b.lunch) meals.push('午餐');
+        if (b.dinner) meals.push('晚餐');
+        if (b.supper) meals.push('夜宵');
+        return `
+            <div class="flex items-center justify-between p-4 bg-black/20 rounded-lg border border-gray-800">
+                <div>
+                    <span class="text-primary font-medium">${b.date}</span>
+                    <span class="text-gray-400 ml-3">${meals.join('、') || '无'}</span>
+                </div>
+                <button onclick="cancelBooking('${b.date}')" class="text-gray-500 hover:text-red-400 transition-colors"><i class="fa fa-trash-o"></i></button>
+            </div>
+        `;
+    }).join('');
+}
+
+async function cancelBooking(date) {
+    if (!confirm('确定取消 ' + date + ' 的预订吗？')) return;
+    try {
+        await deleteBooking(currentUser.id, date);
+        await loadBookings();
+        renderCalendar();
+        renderBookingHistory();
+        showToast('已取消预订');
+    } catch (err) {
+        showToast('取消失败');
+    }
+}
+
+// ==================== 管理员页面 ====================
+async function initAdminPage() {
+    await loadUsers();
+    await loadBookings();
+    renderDashboard();
+    renderUsersList();
+    setupRealtime();
+}
+
+async function renderDashboard() {
+    const today = todayStr();
+    const todayBookings = allBookings.filter(b => b.date === today);
+    const weekStart = new Date(); weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+    const weekStartStr = formatDate(weekStart);
+    const weekBookings = allBookings.filter(b => b.date >= weekStartStr);
+    const monthStart = `${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}-01`;
+    const monthBookings = allBookings.filter(b => b.date >= monthStart);
+    
+    const countMeal = (list, meal) => list.filter(b => b[meal]).length;
+    const todayTotal = todayBookings.reduce((sum, b) => sum + (b.breakfast?1:0) + (b.lunch?1:0) + (b.dinner?1:0) + (b.supper?1:0), 0);
+    const weekTotal = weekBookings.reduce((sum, b) => sum + (b.breakfast?1:0) + (b.lunch?1:0) + (b.dinner?1:0) + (b.supper?1:0), 0);
+    const monthTotal = monthBookings.reduce((sum, b) => sum + (b.breakfast?1:0) + (b.lunch?1:0) + (b.dinner?1:0) + (b.supper?1:0), 0);
+    
+    document.getElementById('today-total').textContent = todayTotal;
+    document.getElementById('today-breakfast').textContent = countMeal(todayBookings, 'breakfast');
+    document.getElementById('today-lunch').textContent = countMeal(todayBookings, 'lunch');
+    document.getElementById('today-dinner').textContent = countMeal(todayBookings, 'dinner');
+    document.getElementById('today-supper').textContent = countMeal(todayBookings, 'supper');
+    
+    // 进度条
+    const maxToday = Math.max(countMeal(todayBookings,'breakfast'), countMeal(todayBookings,'lunch'), countMeal(todayBookings,'dinner'), countMeal(todayBookings,'supper'), 1);
+    document.getElementById('breakfast-bar').style.width = `${(countMeal(todayBookings,'breakfast')/maxToday*100)}%`;
+    document.getElementById('lunch-bar').style.width = `${(countMeal(todayBookings,'lunch')/maxToday*100)}%`;
+    document.getElementById('dinner-bar').style.width = `${(countMeal(todayBookings,'dinner')/maxToday*100)}%`;
+    document.getElementById('supper-bar').style.width = `${(countMeal(todayBookings,'supper')/maxToday*100)}%`;
+    
+    document.getElementById('week-total').textContent = weekTotal;
+    document.getElementById('week-progress').style.width = `${Math.min(weekTotal/50*100, 100)}%`;
+    document.getElementById('week-change').textContent = '--';
+    
+    document.getElementById('month-total').textContent = monthTotal;
+    document.getElementById('month-progress').style.width = `${Math.min(monthTotal/200*100, 100)}%`;
+    document.getElementById('month-change').textContent = '--';
+    
+    const activeUsers = new Set(allBookings.map(b => b.user_id)).size;
+    document.getElementById('active-employees').textContent = activeUsers;
+    document.getElementById('total-employees').textContent = allUsers.filter(u => u.role === 'employee').length;
+    document.getElementById('employee-progress').style.width = `${Math.min(activeUsers/Math.max(allUsers.length,1)*100, 100)}%`;
+    
+    renderCharts(todayBookings, weekBookings, monthBookings);
+    renderBookingTable();
+}
+
+function renderCharts(todayBookings, weekBookings, monthBookings) {
+    const ctx1 = document.getElementById('meal-distribution-chart')?.getContext('2d');
+    const ctx2 = document.getElementById('department-distribution-chart')?.getContext('2d');
+    const ctx3 = document.getElementById('booking-trend-chart')?.getContext('2d');
+    
+    // 销毁旧图表
+    Object.values(charts).forEach(c => c?.destroy?.());
+    
+    if (ctx1) {
+        const counts = {
+            breakfast: monthBookings.filter(b => b.breakfast).length,
+            lunch: monthBookings.filter(b => b.lunch).length,
+            dinner: monthBookings.filter(b => b.dinner).length,
+            supper: monthBookings.filter(b => b.supper).length
+        };
+        charts.meal = new Chart(ctx1, {
+            type: 'doughnut',
+            data: {
+                labels: ['早餐', '午餐', '晚餐', '夜宵'],
+                datasets: [{
+                    data: [counts.breakfast, counts.lunch, counts.dinner, counts.supper],
+                    backgroundColor: ['#F12972', '#FF6B9D', '#FFB6C1', '#8B4513'],
+                    borderColor: '#1A1A1A',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: '#fff' } } }
+            }
+        });
+    }
+    
+    if (ctx2) {
+        const deptCounts = {};
+        monthBookings.forEach(b => {
+            const user = allUsers.find(u => u.id === b.user_id);
+            const dept = user?.department || '未知';
+            deptCounts[dept] = (deptCounts[dept] || 0) + 1;
+        });
+        charts.dept = new Chart(ctx2, {
+            type: 'bar',
+            data: {
+                labels: Object.keys(deptCounts),
+                datasets: [{
+                    label: '预订次数',
+                    data: Object.values(deptCounts),
+                    backgroundColor: '#F12972',
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { x: { ticks: { color: '#999' } }, y: { ticks: { color: '#999' } } }
+            }
+        });
+    }
+    
+    if (ctx3) {
+        const last30 = [];
+        for (let i = 29; i >= 0; i--) {
+            const d = new Date(); d.setDate(d.getDate() - i);
+            const ds = formatDate(d);
+            const dayBookings = allBookings.filter(b => b.date === ds);
+            const count = dayBookings.reduce((s, b) => s + (b.breakfast?1:0) + (b.lunch?1:0) + (b.dinner?1:0) + (b.supper?1:0), 0);
+            last30.push({ date: ds.slice(5), count });
+        }
+        charts.trend = new Chart(ctx3, {
+            type: 'line',
+            data: {
+                labels: last30.map(d => d.date),
+                datasets: [{
+                    label: '每日预订',
+                    data: last30.map(d => d.count),
+                    borderColor: '#F12972',
+                    backgroundColor: 'rgba(241,41,114,0.1)',
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: '#fff' } } },
+                scales: { x: { ticks: { color: '#999' } }, y: { ticks: { color: '#999' } } }
+            }
+        });
+    }
+}
+
+function renderBookingTable() {
+    const tbody = document.getElementById('booking-table-body');
+    const recent = allBookings.slice(0, 100).sort((a, b) => b.date.localeCompare(a.date));
+    
+    tbody.innerHTML = recent.map(b => {
+        const user = allUsers.find(u => u.id === b.user_id);
+        return `
+            <tr class="border-b border-gray-800 hover:bg-white/5 transition-colors">
+                <td class="px-6 py-4 text-sm">${b.date}</td>
+                <td class="px-6 py-4 text-sm">${b.user_id}</td>
+                <td class="px-6 py-4 text-sm">${user?.name || '未知'}</td>
+                <td class="px-6 py-4 text-sm">${user?.department || '未知'}</td>
+                <td class="px-6 py-4 text-sm">${b.breakfast ? '✅' : '❌'}</td>
+                <td class="px-6 py-4 text-sm">${b.lunch ? '✅' : '❌'}</td>
+                <td class="px-6 py-4 text-sm">${b.dinner ? '✅' : '❌'}</td>
+                <td class="px-6 py-4 text-sm">${b.supper ? '✅' : '❌'}</td>
+            </tr>
+        `;
+    }).join('') || '<tr><td colspan="8" class="text-center py-8 text-gray-400">暂无数据</td></tr>';
+}
+
+// ==================== 用户管理 ====================
+function renderUsersList(filtered = null) {
+    const tbody = document.getElementById('users-table-body');
+    const users = filtered || allUsers;
+    
+    tbody.innerHTML = users.map(u => `
+        <tr class="border-b border-gray-800 hover:bg-white/5 transition-colors">
+            <td class="px-6 py-4 text-sm">${u.id}</td>
+            <td class="px-6 py-4 text-sm">${u.name}</td>
+            <td class="px-6 py-4 text-sm">${u.department}</td>
+            <td class="px-6 py-4 text-sm"><span class="px-2 py-1 rounded ${u.role === 'admin' ? 'bg-primary/20 text-primary' : 'bg-gray-700 text-gray-300'}">${u.role === 'admin' ? '管理员' : '员工'}</span></td>
+            <td class="px-6 py-4 text-sm">
+                <button onclick="editUser('${u.id}')" class="text-primary hover:text-white mr-3"><i class="fa fa-edit"></i></button>
+                <button onclick="deleteUserHandler('${u.id}')" class="text-red-400 hover:text-red-300"><i class="fa fa-trash-o"></i></button>
+            </td>
+        </tr>
+    `).join('') || '<tr><td colspan="5" class="text-center py-8 text-gray-400">暂无用户</td></tr>';
+}
+
+let editingUserId = null;
+
+function showUserModal(title, user = null) {
+    editingUserId = user?.id || null;
+    document.getElementById('modal-title').textContent = title;
+    document.getElementById('modal-title').setAttribute('data-text', title);
+    document.getElementById('user-employee-id').value = user?.id || '';
+    document.getElementById('user-name-input').value = user?.name || '';
+    document.getElementById('user-department-input').value = user?.department || '';
+    document.getElementById('user-role-input').value = user?.role || 'employee';
+    document.getElementById('user-employee-id').disabled = !!user;
+    
+    const modal = document.getElementById('user-modal');
+    const content = document.getElementById('modal-content');
+    modal.classList.remove('hidden');
+    setTimeout(() => { content.classList.remove('scale-95', 'opacity-0'); content.classList.add('scale-100', 'opacity-100'); }, 10);
+}
+
+function hideUserModal() {
+    const modal = document.getElementById('user-modal');
+    const content = document.getElementById('modal-content');
+    content.classList.remove('scale-100', 'opacity-100');
+    content.classList.add('scale-95', 'opacity-0');
+    setTimeout(() => modal.classList.add('hidden'), 300);
+}
+
+async function handleUserSubmit(e) {
+    e.preventDefault();
+    setLoading('save-user-btn', 'user-spinner', true);
+    
+    try {
+        const user = {
+            id: document.getElementById('user-employee-id').value.trim(),
+            name: document.getElementById('user-name-input').value.trim(),
+            department: document.getElementById('user-department-input').value.trim(),
+            role: document.getElementById('user-role-input').value
+        };
+        
+        if (!user.id || !user.name || !user.department) {
+            showToast('请填写完整信息');
+            setLoading('save-user-btn', 'user-spinner', false);
+            return;
+        }
+        
+        if (editingUserId) {
+            await updateUser(editingUserId, { name: user.name, department: user.department, role: user.role });
+            showToast('用户更新成功');
+        } else {
+            await addUser(user);
+            showToast('用户添加成功');
+        }
+        
+        await loadUsers();
+        renderUsersList();
+        hideUserModal();
+    } catch (err) {
+        console.error('保存用户失败:', err);
+        showToast('保存失败：' + (err.message || '未知错误'));
+    } finally {
+        setLoading('save-user-btn', 'user-spinner', false);
+    }
+}
+
+function editUser(id) {
+    const user = allUsers.find(u => u.id === id);
+    if (user) showUserModal('编辑用户', user);
+}
+
+async function deleteUserHandler(id) {
+    if (!confirm('确定删除该用户吗？')) return;
+    try {
+        await deleteUserFromDB(id);
+        await loadUsers();
+        renderUsersList();
+        showToast('用户已删除');
+    } catch (err) {
+        showToast('删除失败');
+    }
+}
+
+async function handleUserImport(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+        const lines = event.target.result.split('\n');
+        let imported = 0, errors = 0;
+        
+        for (let i = 1; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (!line) continue;
+            const [id, name, department, role] = line.split(',').map(s => s.trim());
+            if (id && name && department) {
+                try {
+                    await addUser({ id, name, department, role: role || 'employee' });
+                    imported++;
+                } catch { errors++; }
+            } else { errors++; }
+        }
+        
+        await loadUsers();
+        renderUsersList();
+        showToast(`导入完成：成功 ${imported} 个${errors > 0 ? '，失败 ' + errors + ' 个' : ''}`);
+        e.target.value = '';
+    };
+    reader.readAsText(file);
+}
+
+// ==================== 数据导出 ====================
+async function exportData() {
+    const headers = ['日期', '工号', '姓名', '部门', '早餐', '午餐', '晚餐', '夜宵'];
+    const rows = allBookings.map(b => {
+        const u = allUsers.find(x => x.id === b.user_id);
+        return [b.date, b.user_id, u?.name || '', u?.department || '', b.breakfast ? '是' : '否', b.lunch ? '是' : '否', b.dinner ? '是' : '否', b.supper ? '是' : '否'];
+    });
+    
+    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `报餐数据_${todayStr()}.csv`;
+    link.click();
+    showToast('数据导出成功');
+}
+
+// ==================== 页面切换 ====================
+function switchPage(pageName) {
+    document.querySelectorAll('.page-content').forEach(p => p.classList.add('hidden'));
+    document.getElementById(pageName + '-page').classList.remove('hidden');
+    document.querySelectorAll('.nav-link').forEach(l => {
+        l.classList.remove('text-primary', 'border-b-2', 'border-primary');
+        l.classList.add('text-gray-300');
+    });
+    document.querySelector(`.nav-link[data-page="${pageName}"]`)?.classList.add('text-primary', 'border-b-2', 'border-primary');
+    document.querySelector(`.nav-link[data-page="${pageName}"]`)?.classList.remove('text-gray-300');
+}
+
+// ==================== 事件绑定 ====================
+document.addEventListener('DOMContentLoaded', async () => {
+    // 等待 Supabase SDK 加载完成
+    let retries = 0;
+    while (typeof window.supabase === 'undefined' || !window.supabase.createClient) {
+        if (retries++ > 50) { console.error('Supabase SDK 加载失败'); showToast('系统初始化失败，请刷新页面'); return; }
+        await new Promise(r => setTimeout(r, 100));
+    }
+    window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    
+    // 初始化默认数据
+    await initDefaultData();
+    
+    // 登录
+    loginForm.addEventListener('submit', handleLogin);
+    logoutBtn.addEventListener('click', handleLogout);
+    adminLogoutBtn.addEventListener('click', handleLogout);
+    
+    // 日历导航
+    document.getElementById('prev-month').addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth()-1); renderCalendar(); });
+    document.getElementById('next-month').addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth()+1); renderCalendar(); });
+    
+    // 保存预订
+    document.getElementById('save-booking').addEventListener('click', handleSaveBooking);
+    
+    // 管理员导航
+    document.querySelectorAll('.nav-link').forEach(link => {
+        link.addEventListener('click', (e) => { e.preventDefault(); switchPage(link.dataset.page); });
+    });
+    
+    // 导出
+    document.getElementById('export-data').addEventListener('click', exportData);
+    
+    // 用户管理
+    document.getElementById('add-user-btn').addEventListener('click', () => showUserModal('添加用户'));
+    document.getElementById('close-modal').addEventListener('click', hideUserModal);
+    document.getElementById('cancel-user').addEventListener('click', hideUserModal);
+    document.getElementById('user-form').addEventListener('submit', handleUserSubmit);
+    document.getElementById('user-import').addEventListener('change', handleUserImport);
+    document.getElementById('user-search').addEventListener('input', (e) => {
+        const term = e.target.value.toLowerCase();
+        const filtered = allUsers.filter(u => u.id.toLowerCase().includes(term) || u.name.toLowerCase().includes(term) || u.department.toLowerCase().includes(term));
+        renderUsersList(filtered);
+    });
+    
+    // 检查已保存的登录
+    await checkSavedLogin();
+    
+    // 质感文字效果
+    document.querySelectorAll('.premium-text').forEach(el => el.setAttribute('data-text', el.textContent));
+});
+
+function scrollToBooking() {
+    document.getElementById('booking-section').scrollIntoView({ behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
